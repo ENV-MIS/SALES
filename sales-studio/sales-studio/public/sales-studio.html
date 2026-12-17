@@ -764,7 +764,7 @@ html[data-theme="dark"] .side{--head:#fff}
       <div class="sechead"><div><p class="kicker" id="kProducts">Products</p><h2 class="sec">Products</h2><p class="lead">Which styles sell, and which come back. Click a row to show only that product on this page.</p></div></div>
       <div class="grid">
         <div class="card s12"><h3>Top 10 products</h3><div class="sub">Click a bar to show only that product.</div><div class="chart"><canvas id="cProd" role="img" aria-label="Top 10 products"></canvas></div></div>
-        <div class="card s12"><h3>All products</h3><div class="note">Net sales is gross sales less credit notes. Click a product to filter the page.</div><div id="tblProducts"></div></div>
+        <div class="card s12"><h3>All products</h3><div class="note">Net sales is gross sales less credit notes. Click a product to see all its years and parties.</div><div id="tblProducts"></div></div>
       </div>
     </section>
   </div>
@@ -1252,7 +1252,7 @@ function bindControls() {
     if (tr && !e.target.closest('a,button')) {
       const k = tr.dataset.pick, id = tr.dataset.id;
       if (k === 'party') openParty(+id, tr);
-      else if (k === 'prod') toggle('prod', +id);
+      else if (k === 'prod') openParty(+id, tr, 'prod');
       else if (k === 'grparty') { state.gf.party = state.gf.party === id ? '' : id; grChanged(); }
     }
   });
@@ -2037,7 +2037,7 @@ const itemCols = (nameLabel, deco, extraLabel, extraText, otherLabel) => [
   { k: 'last', l: 'Last sale', n: 1, f: dayText, x: r => (r.last ? diso(r.last) : '') }
 ];
 const PARTY_COLS = itemCols('Customer', r => '<button type="button" class="who who-btn" data-party="' + r.id + '" aria-haspopup="dialog" title="Open all details of this party"><span>' + esc(r.name) + '</span></button>', 'State', v => v, 'Styles');
-const PRODUCT_COLS = itemCols('Product', r => esc(r.name), 'Sub-group', title, 'Parties');
+const PRODUCT_COLS = itemCols('Product', r => '<button type="button" class="who who-btn" data-product="' + r.id + '" aria-haspopup="dialog" title="Open all details of this product"><span>' + esc(r.name) + '</span></button>', 'Sub-group', title, 'Parties');
 /** For each party: the number of different products. For each product: the number of different parties. With the filters of the page. */
 function otherCounts(kind) {
   const d = activeFact(), mask = pageMask(), isP = kind === 'parties', own = isP ? d.p : d.r, oth = isP ? d.r : d.p;
@@ -2602,11 +2602,18 @@ function bindShell() {
  * It shows all the years of one party: sales by year, the best design in each year,
  * all designs, brands, sub-groups, months and goods returns.
  * The page filters do not change this window. It has its own year and measure choice. */
-const PM = { id: -1, fy: '', span: 0, metric: 'qty', grp: '', back: null, S: null, gr: [], brandRankFor: null, brandRank: {} };
+const PM = { kind: 'party', id: -1, fy: '', span: 0, metric: 'qty', grp: '', back: null, S: null, gr: [], brandRankFor: null, brandRank: {} };
 const pmEl = () => document.getElementById('pm');
 const pmOpen = () => !pmEl().hidden;
 const pmNorm = s => String(s).toUpperCase().replace(/\s+/g, ' ').trim();
 const pmSlug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'party';
+const pmProd = () => PM.kind === 'prod';
+const pmNames = () => state.sales.dims[pmProd() ? 'products' : 'parties'];    // the subject of the window
+const pmOthers = () => state.sales.dims[pmProd() ? 'parties' : 'products'];  // what it is broken down by
+/** The window text is written for a party. This changes the words for a product. */
+const pmWords = h => !pmProd() ? h : h.replace(/Which design sells most/g, 'Which party buys most').replace(/Best-selling design/g, 'Top party').replace(/Designs sold/g, 'Parties').replace(/Best design in each year/g, 'Top party in each year')
+  .replace(/Best design/g, 'Top party').replace(/The design with/g, 'The party with').replace(/All designs/g, 'All parties').replace(/Every design this party bought/g, 'Every party that bought this product').replace(/of this party’s/g, 'of this product’s')
+  .replace(/of this party/g, 'of this product').replace(/of this design/g, 'of this party').replace(/No designs sold/g, 'No parties bought it');
 const pmShort = fy => fy.slice(2);                                    // 2025-26 -> 25-26
 
 /** Name cell of the party table. It is a real button, so the keyboard can open the window too. */
@@ -2618,11 +2625,11 @@ function partyStats(pid) {
     design: new Map(), brand: new Map(), sub: new Map(), first: -1, last: -1 };
   const slot = (map, key) => { let a = map.get(key); if (!a) { a = new Float64Array(nFy * 4); map.set(key, a); } return a; };
   for (let i = 0; i < n; i++) {
-    if (d.p[i] !== pid) continue;
+    if ((pmProd() ? d.r : d.p)[i] !== pid) continue;
     const mi = d.m[i], fi = D.mFyI[mi], a = d.sq[i], b = d.sa[i], c = d.rq[i], e = d.ra[i], k = fi * 4;
     const put = (arr, o) => { arr[o] += a; arr[o + 1] += b; arr[o + 2] += c; arr[o + 3] += e; };
     put(S.fy, k); put(S.pos, (fi * 12 + D.mPos[mi]) * 4); put(S.mon, mi * 4);
-    const g = slot(S.design, d.r[i]); put(g, k);
+    const g = slot(S.design, (pmProd() ? d.p : d.r)[i]); put(g, k);
     if (!g.meta) g.meta = { sub: d.g[i], brand: d.b[i] }; else { g.meta.sub = d.g[i]; g.meta.brand = d.b[i]; }
     put(slot(S.brand, d.b[i]), k); put(slot(S.sub, d.g[i]), k);
     if (a > 0 || b > 0) {
@@ -2672,7 +2679,7 @@ function pmDesignRows() {
     const [sQ, sA, rQ, rA] = pmSum(arr, idx);
     if (!(sQ || sA || rQ || rA)) return;
     const yrs = pmSpanIdx().filter(f => arr[f * 4] > 0 || arr[f * 4 + 1] > 0).length;
-    rows.push({ id: ri, name: D.products[ri], extra: D.subgroups[arr.meta.sub] || '', brand: D.brands[arr.meta.brand] || '', sQ, sA, rQ, rA, yrs });
+    rows.push({ id: ri, name: pmOthers()[ri], extra: pmProd() ? D.states[D.pState[ri]] || '' : D.subgroups[arr.meta.sub] || '', brand: D.brands[arr.meta.brand] || '', sQ, sA, rQ, rA, yrs });
     total += mi ? sA : sQ;
   });
   rows.forEach(r => { r.rate = pct(r.rA, r.sA); r.share = pct(PM.metric === 'amt' ? r.sA : r.sQ, total); r.nQ = r.sQ - r.rQ; });
@@ -2681,9 +2688,9 @@ function pmDesignRows() {
 const pmDesignCols = nFy => {
   const amt = PM.metric === 'amt';
   return [
-    { k: 'name', l: 'Design', text: 1, deco: r => '<span class="code">' + esc(r.name) + '</span>' },
-    { k: 'extra', l: 'Sub-group', text: 1, deco: r => esc(title(r.extra)) },
-    { k: 'brand', l: 'Brand', text: 1 },
+    { k: 'name', l: pmProd() ? 'Party' : 'Design', text: 1, deco: r => '<span class="code">' + esc(r.name) + '</span>' },
+    { k: 'extra', l: pmProd() ? 'State' : 'Sub-group', text: 1, deco: r => esc(title(r.extra)) },
+    ...(pmProd() ? [] : [{ k: 'brand', l: 'Brand', text: 1 }]),
     { k: 'sQ', l: 'Sales pcs', n: 1, f: fmtInt, bar: !amt }, { k: 'sA', l: 'Sales', n: 1, f: inr, bar: amt },
     { k: 'share', l: 'Share', n: 1, f: v => v.toFixed(1) + '%' },
     { k: 'rQ', l: 'Return pcs', n: 1, f: fmtInt },
@@ -2697,7 +2704,7 @@ function renderPartyDesigns() {
   const host = document.getElementById('pmDesignTbl'); if (!host || !PM.S) return;
   const D = state.sales.dims, rows = pmDesignRows();
   table('pmDesigns', '#pmDesignTbl', pmDesignCols(pmSpanIdx().length), rows, true, { pick: 'pmdesign', sel: -1, idOf: r => r.id });
-  if (lastTable.pmDesigns) { lastTable.pmDesigns.file = 'party-' + pmSlug(D.parties[PM.id]) + '-designs' + (PM.fy ? '-' + PM.fy : PM.span ? '-last-' + PM.span + '-years' : ''); lastTable.pmDesigns.sheet = 'Designs'; }
+  if (lastTable.pmDesigns) { lastTable.pmDesigns.file = 'party-' + pmSlug(pmNames()[PM.id]) + (pmProd() ? '-parties' : '-designs') + (PM.fy ? '-' + PM.fy : PM.span ? '-last-' + PM.span + '-years' : ''); lastTable.pmDesigns.sheet = pmProd() ? 'Parties' : 'Designs'; }
 }
 
 /** Goods return entries of one party (same name, spaces and case ignored), newest first. */
@@ -2742,20 +2749,22 @@ function pmRankList(items, total, fmt) {            // a plain ranked list with 
 function renderParty() {
   if (!PM.S) return;
   const d = state.sales, D = d.dims, S = PM.S, t = T(), amt = PM.metric === 'amt', mi = amt ? 1 : 0, nFy = D.fyList.length;
-  const name = D.parties[PM.id], idx = pmIdx(), tot = pmSum(S.fy, idx), [sQ, sA, rQ, rA] = tot;
+  const name = pmNames()[PM.id], idx = pmIdx(), tot = pmSum(S.fy, idx), [sQ, sA, rQ, rA] = tot;
   const fyHas = D.fyList.map((_, f) => pmHas(S.fy, f));
   const scroll = [$('#pmBox').scrollTop, $('#pmBody').scrollTop];       // the box scrolls on a phone, the body on a larger screen
 
   /* header */
   $('#pmAv').textContent = initials(name);
   $('#partyTitle').textContent = name;
-  const stIdx = D.pState[PM.id], first = S.first >= 0 ? ymLabel(D.months[S.first]) : '–', last = S.last >= 0 ? ymLabel(D.months[S.last]) : '–';
+  $('.pm-id .kicker').textContent = pmProd() ? 'Product details' : 'Party details';
+  const stIdx = pmProd() ? -1 : D.pState[PM.id], first = S.first >= 0 ? ymLabel(D.months[S.first]) : '–', last = S.last >= 0 ? ymLabel(D.months[S.last]) : '–';
   const yrsActive = fyHas.filter(Boolean).length;
   $('#pmMeta').innerHTML = (stIdx >= 0 ? '<span>' + esc(title(D.states[stIdx])) + '</span>' : '') +
     '<span>First sale ' + esc(first) + '</span><span>Last sale ' + esc(last) + '</span><span>' + yrsActive + (yrsActive === 1 ? ' year' : ' years') + ' of sales</span>' +
-    '<span>' + S.design.size + ' designs</span>';
-  const filtered = state.party === PM.id;
-  $('#pmFilter').textContent = filtered ? 'Show all parties again' : 'Show only this party on the page';
+    '<span>' + S.design.size + (pmProd() ? ' parties' : ' designs') + '</span>' +
+    (pmProd() ? '<span>' + esc([title(D.subgroups[D.rSub[PM.id]] || ''), D.brands[Array.from(S.brand.keys())[0]]].filter(Boolean).join(' · ')) + '</span>' : '');
+  const filtered = state[PM.kind] === PM.id;
+  $('#pmFilter').textContent = filtered ? (pmProd() ? 'Show all products again' : 'Show all parties again') : (pmProd() ? 'Show only this product on the page' : 'Show only this party on the page');
 
   /* year and measure choice */
   $('#pmBar').innerHTML = '<span class="lab" id="pmLabYear">Year</span><div class="chips" role="group" aria-labelledby="pmLabYear">' +
@@ -2824,10 +2833,10 @@ function renderParty() {
     const list = []; S.design.forEach((arr, ri) => { if (arr[fi * 4 + mi] > 0) list.push({ ri, v: arr[fi * 4 + mi], sQ: arr[fi * 4], sA: arr[fi * 4 + 1] }); });
     list.sort((a, b) => b.v - a.v);
     const yt = S.fy[fi * 4 + mi], top = list[0];
-    return top ? { fi, fy: D.fyList[fi], id: top.ri, sQ: top.sQ, sA: top.sA, share: pct(top.v, yt), sub: D.subgroups[S.design.get(top.ri).meta.sub] || '', next: list.slice(1, 3).map(x => D.products[x.ri]) } : null;
+    return top ? { fi, fy: D.fyList[fi], id: top.ri, sQ: top.sQ, sA: top.sA, share: pct(top.v, yt), sub: pmProd() ? D.states[D.pState[top.ri]] || '' : D.subgroups[S.design.get(top.ri).meta.sub] || '', next: list.slice(1, 3).map(x => pmOthers()[x.ri]) } : null;
   }).filter(Boolean).reverse();
-  const bestTbl = '<div class="tbl-wrap pm-t"><table><thead><tr><th>Year</th><th>Best design</th><th>Sub-group</th><th class="n">Sales pcs</th><th class="n">Sales</th><th class="n">Share of the year</th><th>Next two</th></tr></thead><tbody>' +
-    bestRows.map(r => '<tr data-pm-year="' + esc(r.fy) + '" title="Click to show only this year" class="' + (PM.fy === r.fy ? 'sel' : '') + '"><td><b>' + esc(r.fy) + '</b></td><td><span class="code">' + esc(D.products[r.id]) + '</span></td><td>' + esc(title(r.sub)) + '</td>' +
+  const bestTbl = '<div class="tbl-wrap pm-t"><table><thead><tr><th>Year</th><th>Best design</th><th>' + (pmProd() ? 'State' : 'Sub-group') + '</th><th class="n">Sales pcs</th><th class="n">Sales</th><th class="n">Share of the year</th><th>Next two</th></tr></thead><tbody>' +
+    bestRows.map(r => '<tr data-pm-year="' + esc(r.fy) + '" title="Click to show only this year" class="' + (PM.fy === r.fy ? 'sel' : '') + '"><td><b>' + esc(r.fy) + '</b></td><td><span class="code">' + esc(pmOthers()[r.id]) + '</span></td><td>' + esc(title(r.sub)) + '</td>' +
       '<td class="n">' + fmtInt(r.sQ) + '</td><td class="n">' + inr(r.sA) + '</td><td class="n">' + r.share.toFixed(1) + '%</td><td>' + (r.next.length ? r.next.map(x => '<span class="code">' + esc(x) + '</span>').join(' ') : '–') + '</td></tr>').join('') + '</tbody></table></div>';
 
   /* brands and sub-groups in the chosen years */
@@ -2855,7 +2864,7 @@ function renderParty() {
       '<div class="pm-grnote" id="pmGrNote" role="status"></div><div id="pmGrTbl"></div></div>';
   }
 
-  $('#pmBody').innerHTML = kpis +
+  $('#pmBody').innerHTML = pmWords(kpis +
     '<div class="grid"><div class="card s5"><h3>Which design sells most</h3><div class="sub">By ' + (amt ? 'amount' : 'pieces') + ', in ' + esc(periodName) + '.</div>' + bestHtml + '</div>' +
     '<div class="card s7 fill"><h3>Sales and returns by year</h3><div class="sub">' + (amt ? 'Amount' : 'Pieces') + '. Click a bar to show only that year.</div><div class="chart sm"><canvas id="pmYearChart" role="img" aria-label="Sales and returns of this party in each year"></canvas></div></div></div>' +
     '<div class="card"><div class="cardhead"><div><h3>Year by year</h3><div class="sub">' + (PM.span ? 'The last ' + PM.span + ' years' : 'All the years of this party') + '. Click a year to show only that year.</div></div><button class="btn" type="button" data-pmdl="years">Download Excel</button></div>' + yearTbl + '</div>' +
@@ -2865,7 +2874,7 @@ function renderParty() {
     '<div class="card s6"><h3>Sub-groups</h3><div class="sub">Share of ' + (amt ? 'sales amount' : 'pieces') + ' in ' + esc(periodName) + '.</div>' + subHtml + '</div></div>' +
     '<div class="card"><h3>Month by month</h3><div class="sub">' + (amt ? 'Amount' : 'Pieces') + ' in ' + esc(periodName) + '. A month with no bar had no sales.</div><div class="chart sm"><canvas id="pmMonthChart" role="img" aria-label="Sales and returns of this party in each month"></canvas></div></div>' +
     grHtml +
-    '<p class="note pm-foot">The page filters do not change this window.</p>';
+    '<p class="note pm-foot">The page filters do not change this window.</p>');
   renderPartyDesigns();
   renderPartyGr();
 
@@ -2894,10 +2903,11 @@ function renderParty() {
 
 function pmSetYear(fy) { PM.fy = PM.fy === fy ? '' : fy; renderParty(); }
 
-function openParty(id, from) {
-  if (!state.sales || id < 0 || id >= state.sales.dims.parties.length) return;
+function openParty(id, from, kind = 'party') {
+  if (!state.sales || id < 0 || id >= state.sales.dims[kind === 'prod' ? 'products' : 'parties'].length) return;
+  PM.kind = kind;
   PM.id = id; PM.fy = ''; PM.span = 0; PM.metric = state.metric === 'amt' ? 'amt' : 'qty';
-  PM.back = from || document.activeElement; PM.S = partyStats(id); PM.gr = partyGr(state.sales.dims.parties[id]); PM.grp = '';
+  PM.back = from || document.activeElement; PM.S = partyStats(id); PM.gr = pmProd() ? [] : partyGr(pmNames()[id]); PM.grp = '';
   state.tbl.pmDesigns = { q: '', k: PM.metric === 'amt' ? 'sA' : 'sQ', d: -1, n: 15 };
   state.tbl.pmGr = { q: '', k: 'date', d: -1, n: 50 };
   pmEl().hidden = false; document.body.classList.add('pm-open');
@@ -2911,15 +2921,15 @@ function closeParty(quiet) {
   ['pmYearChart', 'pmMonthChart'].forEach(k => { if (state.charts[k]) { state.charts[k].destroy(); delete state.charts[k]; } });
   const id = PM.id; PM.id = -1; PM.S = null; PM.gr = []; $('#pmBody').innerHTML = '';
   if (quiet) return;
-  const back = document.querySelector('button[data-party="' + id + '"]') || (PM.back && document.body.contains(PM.back) ? PM.back : null);
+  const back = document.querySelector((pmProd() ? 'button[data-product="' : 'button[data-party="') + id + '"]') || (PM.back && document.body.contains(PM.back) ? PM.back : null);
   if (back && back.focus) back.focus({ preventScroll: true });
 }
 /** After a data refresh or a theme change: draw the window again. */
 function refreshParty() {
   if (!pmOpen()) return;
   const D = state.sales && state.sales.dims;
-  if (!D || PM.id >= D.parties.length) { closeParty(true); return; }
-  PM.S = partyStats(PM.id); PM.gr = partyGr(D.parties[PM.id]);
+  if (!D || PM.id >= pmNames().length) { closeParty(true); return; }
+  PM.S = partyStats(PM.id); PM.gr = pmProd() ? [] : partyGr(D.parties[PM.id]);
   if (PM.fy && !D.fyIdx.has(PM.fy)) PM.fy = '';
   renderParty();
 }
@@ -2935,14 +2945,14 @@ function pmDownload(which) {
     });
     saveXlsx('party-' + pmSlug(name) + '-years', 'Years', rows);
   } else {
-    const mi = PM.metric === 'amt' ? 1 : 0, rows = [['Year', 'Best design', 'Sub-group', 'Sales pcs', 'Sales', 'Share of the year %', 'Next designs']];
+    const mi = PM.metric === 'amt' ? 1 : 0, rows = [['Year', pmProd() ? 'Top party' : 'Best design', pmProd() ? 'State' : 'Sub-group', 'Sales pcs', 'Sales', 'Share of the year %', pmProd() ? 'Next parties' : 'Next designs']];
     D.fyList.forEach((f, fi) => {
       if (!pmHas(S.fy, fi) || !pmSpanIdx().includes(fi)) return;
       const list = []; S.design.forEach((arr, ri) => { if (arr[fi * 4 + mi] > 0) list.push({ ri, v: arr[fi * 4 + mi], sQ: arr[fi * 4], sA: arr[fi * 4 + 1] }); });
       list.sort((a, b) => b.v - a.v); const top = list[0]; if (!top) return;
-      rows.push([f, D.products[top.ri], title(D.subgroups[S.design.get(top.ri).meta.sub] || ''), r2(top.sQ), r2(top.sA), r2(pct(top.v, S.fy[fi * 4 + mi])), list.slice(1, 3).map(x => D.products[x.ri]).join(', ')]);
+      rows.push([f, pmOthers()[top.ri], title(pmProd() ? D.states[D.pState[top.ri]] || '' : D.subgroups[S.design.get(top.ri).meta.sub] || ''), r2(top.sQ), r2(top.sA), r2(pct(top.v, S.fy[fi * 4 + mi])), list.slice(1, 3).map(x => pmOthers()[x.ri]).join(', ')]);
     });
-    saveXlsx('party-' + pmSlug(name) + '-best-design-by-year', 'Best design', rows);
+    saveXlsx('party-' + pmSlug(name) + (pmProd() ? '-top-party-by-year' : '-best-design-by-year'), pmProd() ? 'Top party' : 'Best design', rows);
   }
 }
 
@@ -2955,6 +2965,8 @@ function bindParty() {
   document.addEventListener('click', e => {
     const open = e.target.closest('button[data-party]');
     if (open) { openParty(+open.dataset.party, open); return; }
+    const prod = e.target.closest('button[data-product]');
+    if (prod) { openParty(+prod.dataset.product, prod, 'prod'); return; }
     if (!pmOpen()) return;
     if (e.target.closest('[data-pm-close]')) { closeParty(); return; }
     const grp = e.target.closest('[data-pm-grp]');
@@ -2974,8 +2986,8 @@ function bindParty() {
       renderParty(); return;
     }
     if (e.target.closest('[data-pm-filter]')) {
-      const id = PM.id, name = state.sales.dims.parties[id];
-      closeParty(true); quickFilter('party', id, name); window.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' }); return;
+      const id = PM.id, kind = PM.kind, name = pmNames()[id];
+      closeParty(true); quickFilter(kind, id, name); window.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' }); return;
     }
     const dl = e.target.closest('[data-pmdl]'); if (dl) { pmDownload(dl.dataset.pmdl); return; }
     const yr = e.target.closest('tr[data-pm-year]'); if (yr) pmSetYear(yr.dataset.pmYear);
