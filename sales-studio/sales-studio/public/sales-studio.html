@@ -637,6 +637,21 @@ html[data-theme="dark"] .side{--head:#fff}
 :is(#tblParties,#tblProducts) td.strong{font-weight:700}
 :is(#tblParties,#tblProducts) td.netbar{background-image:linear-gradient(var(--accent-weak),var(--accent-weak));background-repeat:no-repeat;background-size:var(--w) 100%}
 :is(#tblParties,#tblProducts) th{text-transform:none;letter-spacing:0;font-size:12.5px}
+body.locked > :not(#signin){display:none!important}
+#signin{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:99999}
+#signin[hidden]{display:none}
+#signin form{width:min(90vw,360px);padding:28px;background:var(--surface);border:1px solid var(--line);border-radius:16px;display:grid;gap:16px}
+#signin .btn.primary{width:100%}
+.multi {width:100%;min-width:0}
+.multi summary,.multi input {padding:.6rem;border:1px solid var(--line);border-radius:.6rem;background:var(--surface);color:inherit}
+.multi summary,.multi button,.multi label {cursor:pointer}
+.multi summary {overflow-wrap:anywhere}
+.multi input[type=search] {width:100%;margin:.3rem 0}
+.multi-options {max-height:12rem;overflow:auto}
+.multi-options label {display:flex;align-items:center;gap:.45rem;padding:.3rem;overflow-wrap:anywhere}
+.side .field .multi-options input[type=checkbox] {width:1rem;height:1rem;min-width:0;padding:0;flex:none;cursor:pointer}
+.side .field:has(.multi) > span {padding:0 10px;font-weight:800;color:var(--head)}
+.side .field .multi-options label {padding:.4rem;font-weight:500}
 </style>
 <title>Sales Studio</title>
 </head>
@@ -682,12 +697,12 @@ html[data-theme="dark"] .side{--head:#fff}
     </div>
     <div class="field" id="fromField" hidden><label for="fFrom">From</label><input type="date" id="fFrom"></div>
     <div class="field" id="toField" hidden><label for="fTo">To</label><input type="date" id="fTo"></div>
-    <div class="field" id="monthField"><label for="fMonth">Month</label><select id="fMonth"><option value="-1">All months</option></select></div>
-    <div class="field"><label for="fBrand">Brand</label><select id="fBrand"></select></div>
-    <div class="field"><label for="fSub">Sub-group</label><select id="fSub"></select></div>
-    <div class="field"><label for="fState">State</label><select id="fState"></select></div>
-    <div class="field pick"><label for="fParty">Party</label><input type="search" id="fParty" list="dlParty" placeholder="All parties" autocomplete="off" spellcheck="false" enterkeyhint="search"><datalist id="dlParty"></datalist></div>
-    <div class="field pick"><label for="fProd">Product</label><input type="search" id="fProd" list="dlProd" placeholder="All products" autocomplete="off" spellcheck="false" enterkeyhint="search"><datalist id="dlProd"></datalist></div>
+    <div class="field" id="monthField"><span>Month</span><details class="multi" data-filter="mon"><summary aria-label="Month filter">All months</summary><div><input type="search" aria-label="Search month" placeholder="Search"><button type="button" data-all>All months</button><div class="multi-options"></div></div></details></div>
+    <div class="field"><span>Brand</span><details class="multi" data-filter="brand"><summary aria-label="Brand filter">All brands</summary><div><input type="search" aria-label="Search brand" placeholder="Search"><button type="button" data-all>All brands</button><div class="multi-options"></div></div></details></div>
+    <div class="field"><span>Sub-group</span><details class="multi" data-filter="sub"><summary aria-label="Sub-group filter">All sub-groups</summary><div><input type="search" aria-label="Search sub-group" placeholder="Search"><button type="button" data-all>All sub-groups</button><div class="multi-options"></div></div></details></div>
+    <div class="field"><span>State</span><details class="multi" data-filter="st"><summary aria-label="State filter">All states</summary><div><input type="search" aria-label="Search state" placeholder="Search"><button type="button" data-all>All states</button><div class="multi-options"></div></div></details></div>
+    <div class="field"><span>Party</span><details class="multi" data-filter="party"><summary aria-label="Party filter">All parties</summary><div><input type="search" aria-label="Search party" placeholder="Search"><button type="button" data-all>All parties</button><div class="multi-options"></div></div></details></div>
+    <div class="field"><span>Product</span><details class="multi" data-filter="prod"><summary aria-label="Product filter">All products</summary><div><input type="search" aria-label="Search product" placeholder="Search"><button type="button" data-all>All products</button><div class="multi-options"></div></div></details></div>
     <button class="btn side-reset" id="btnReset" type="button">Clear filters</button>
     <div class="side-donebar"><button type="button" class="btn side-done" id="sideDone">Show results</button></div>
   </div>
@@ -1063,12 +1078,12 @@ function prepSales(d) {
   if (!L.includes(c.b) || c.b === c.a) c.b = L[Math.max(0, L.indexOf(c.a) - 1)];
   [state, state.other].forEach(o => {            // both sections: start with the latest year, and keep filter ids valid after a refresh
     if (!o.fys.size && latest) o.fys = new Set([latest]);
-    if (o.brand >= D.brands.length) o.brand = -1;
-    if (o.sub >= D.subgroups.length) o.sub = -1;
-    if (o.st >= D.states.length) o.st = -1;
-    if (o.party >= D.parties.length) o.party = -1;
-    if (o.prod >= D.products.length) o.prod = -1;
-    if (o.mon >= D.months.length) o.mon = -1;
+    o.brand = selection(selectedIds(o.brand).filter(i => i < D.brands.length));
+    o.sub = selection(selectedIds(o.sub).filter(i => i < D.subgroups.length));
+    o.st = selection(selectedIds(o.st).filter(i => i < D.states.length));
+    o.party = selection(selectedIds(o.party).filter(i => i < D.parties.length));
+    o.prod = selection(selectedIds(o.prod).filter(i => i < D.products.length));
+    o.mon = selection(selectedIds(o.mon).filter(i => i < D.months.length));
   });
 }
 
@@ -1082,10 +1097,52 @@ function prepGr(d) {
 }
 
 /* ---------- controls ---------- */
-function fillSelect(sel, allLabel, list, value, fmt) {
-  const order = list.map((x, i) => i).sort((a, b) => (list[a] < list[b] ? -1 : 1));
-  $(sel).innerHTML = '<option value="-1">' + allLabel + '</option>' + order.map(i => '<option value="' + i + '">' + esc(fmt(list[i])) + '</option>').join('');
-  $(sel).value = String(value);
+const filterDims = {mon:'months',brand:'brands',sub:'subgroups',st:'states',party:'parties',prod:'products'};
+function selectedIds(value) {
+  return value instanceof Set ? [...value] : value === -1 ? [] : [value];
+}
+function selection(ids) {
+  return ids.length > 1 ? new Set(ids) : ids.length ? ids[0] : -1;
+}
+function matches(value, id) {
+  return value === -1 || (value instanceof Set ? value.has(id) : value === id);
+}
+function isPicked(value, id) { return value !== -1 && matches(value, id); }
+function optionName(key, id) {
+  const name = state.sales.dims[filterDims[key]][id];
+  return key === 'mon' ? ymLabel(name) : key === 'st' ? title(name) : name;
+}
+function syncPicker(box) {
+  const key = box.dataset.filter, ids = selectedIds(state[key]);
+  const summary = box.querySelector('summary'), all = box.querySelector('[data-all]');
+  summary.textContent = ids.length > 1 ? ids.length + ' selected' : ids.length ? optionName(key, ids[0]) : all.textContent;
+  box.closest('.field').classList.toggle('on', !!ids.length);
+  if (!box.open || !state.sales) return;
+  const D = state.sales.dims, q = box.querySelector('input').value.trim().toLowerCase();
+  const options = key === 'mon' ? D.mOrder.filter(i => state.fys.has(D.mFy[i])).reverse()
+    : D[filterDims[key]].map((_, i) => i).sort((a,b) => optionName(key,a).localeCompare(optionName(key,b)));
+  box.querySelector('.multi-options').innerHTML = options.filter(i => optionName(key,i).toLowerCase().includes(q)).map(i =>
+    '<label><input type="checkbox" value="' + i + '"' + (ids.includes(i) ? ' checked' : '') + '>' + esc(optionName(key,i)) + '</label>').join('') || 'No matches';
+}
+function bindPickers() {
+  $$('.multi').forEach(box => {
+    const key = box.dataset.filter, search = box.querySelector('input');
+    box.addEventListener('toggle', () => { if (!box.open) search.value = ''; syncPicker(box); });
+    search.addEventListener('input', () => syncPicker(box));
+    box.addEventListener('change', e => {
+      if (e.target.type !== 'checkbox') return;
+      const id = +e.target.value, ids = selectedIds(state[key]);
+      state[key] = selection(e.target.checked ? ids.concat(id) : ids.filter(i => i !== id));
+      if (key === 'mon') { DET.pending = null; state.day = null; }
+      salesChanged();
+      box.querySelector('input[value="' + id + '"]')?.focus({preventScroll:true});
+    });
+    box.querySelector('[data-all]').addEventListener('click', () => {
+      state[key] = -1; search.value = '';
+      if (key === 'mon') { DET.pending = null; state.day = null; }
+      salesChanged();
+    });
+  });
 }
 
 /** The goods return form data is for FY 2026-27 only. Show that part only when this year is selected. */
@@ -1104,23 +1161,13 @@ function syncSalesControls() {
     const D = d.dims;
     $('#fyChips').innerHTML = ['<button class="chip" type="button" data-fy="__all" aria-pressed="' + (!state.day && state.fys.size === D.fyList.length) + '">All years</button>']
       .concat(D.fyList.map(f => '<button class="chip" type="button" data-fy="' + esc(f) + '" aria-pressed="' + (!state.day && state.fys.has(f)) + '">' + esc(f) + '</button>')).join('');
-    fillSelect('#fBrand', 'All brands', D.brands, state.brand, x => x);
-    fillSelect('#fSub', 'All sub-groups', D.subgroups, state.sub, x => x);
-    fillSelect('#fState', 'All states', D.states, state.st, title);
     const chips = [];
     if (state.view === 'main' && state.day) chips.push(['day', 'Period: ' + periodChip(state.day)]);
-    if (state.brand >= 0) chips.push(['brand', 'Brand: ' + D.brands[state.brand]]);
-    if (state.sub >= 0) chips.push(['sub', 'Sub-group: ' + D.subgroups[state.sub]]);
-    if (state.st >= 0) chips.push(['st', 'State: ' + title(D.states[state.st])]);
-    if (state.view === 'yoy') {
-      if (state.pos >= 0) chips.push(['pos', 'Month: ' + FYM[state.pos] + ' in every year']);
-      if (state.party >= 0) chips.push(['party', 'Party: ' + D.parties[state.party]]);
-      if (state.prod >= 0) chips.push(['prod', 'Product: ' + D.products[state.prod]]);
-    } else {
-      if (state.mon >= 0) chips.push(['mon', 'Month: ' + ymLabel(D.months[state.mon])]);
-      if (state.party >= 0) chips.push(['party', 'Party: ' + D.parties[state.party]]);
-      if (state.prod >= 0) chips.push(['prod', 'Product: ' + D.products[state.prod]]);
+    for (const key of Object.keys(filterDims)) {
+      const ids = selectedIds(state[key]);
+      if (ids.length) chips.push([key, ids.map(i => optionName(key,i)).join(', ')]);
     }
+    if (state.view === 'yoy' && state.pos >= 0) chips.push(['pos', 'Month: ' + FYM[state.pos] + ' in every year']);
     $('#salesActive').innerHTML = chips.length
       ? '<span class="lbl">Showing only:</span>' + chips.map(c => '<button class="chip x" type="button" data-clear="sales:' + c[0] + '" title="Remove this filter">' + esc(c[1]) + ' ✕</button>').join('')
       : '';
@@ -1202,12 +1249,9 @@ function bindControls() {
     if (v === '__all') state.fys = new Set(all);
     else if (state.fys.has(v)) { if (state.fys.size > 1) state.fys.delete(v); }
     else state.fys.add(v);
-    if (state.mon >= 0 && !state.fys.has(state.sales.dims.mFy[state.mon])) state.mon = -1;
+    state.mon = selection(selectedIds(state.mon).filter(i => state.fys.has(state.sales.dims.mFy[i])));
     salesChanged();
   });
-  $('#fBrand').addEventListener('change', e => { state.brand = +e.target.value; salesChanged(); });
-  $('#fSub').addEventListener('change', e => { state.sub = +e.target.value; salesChanged(); });
-  $('#fState').addEventListener('change', e => { state.st = +e.target.value; salesChanged(); });
   $('#metricSeg').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; state.metric = b.dataset.m; salesChanged(); });
   $('#btnReset').addEventListener('click', () => {
     state.brand = state.sub = state.st = state.party = state.prod = state.mon = state.pos = -1;
@@ -1314,12 +1358,12 @@ function aggregate(mask, src) {
   for (let i = 0; i < n; i++) {
     const mi = d.m[i], bi = d.b[i], gi = d.g[i], si = d.s[i], pi = d.p[i], ri = d.r[i];
     let f = 0;
-    if (fb >= 0 && bi !== fb) f |= 1;
-    if (fg >= 0 && gi !== fg) f |= 2;
-    if (fs >= 0 && si !== fs) f |= 4;
-    if (fp >= 0 && pi !== fp) f |= 8;
-    if (fr >= 0 && ri !== fr) f |= 16;
-    if (fm >= 0 && mi !== fm) f |= 32;
+    if (!matches(fb, bi)) f |= 1;
+    if (!matches(fg, gi)) f |= 2;
+    if (!matches(fs, si)) f |= 4;
+    if (!matches(fp, pi)) f |= 8;
+    if (!matches(fr, ri)) f |= 16;
+    if (!matches(fm, mi)) f |= 32;
     const a = d.sq[i], b = d.sa[i], c = d.rq[i], e = d.ra[i];
     if ((f & ~32) === 0) {                                                   // year comparison ignores year and month filters
       const fi = D.mFyI[mi];
@@ -1347,11 +1391,11 @@ function totalsOnly(mask, src) {
   const fb = state.brand, fg = state.sub, fs = state.st, fp = state.party, fr = state.prod;
   for (let i = 0; i < d.n; i++) {
     if (!mask[d.m[i]]) continue;
-    if (fb >= 0 && d.b[i] !== fb) continue;
-    if (fg >= 0 && d.g[i] !== fg) continue;
-    if (fs >= 0 && d.s[i] !== fs) continue;
-    if (fp >= 0 && d.p[i] !== fp) continue;
-    if (fr >= 0 && d.r[i] !== fr) continue;
+    if (!matches(fb, d.b[i])) continue;
+    if (!matches(fg, d.g[i])) continue;
+    if (!matches(fs, d.s[i])) continue;
+    if (!matches(fp, d.p[i])) continue;
+    if (!matches(fr, d.r[i])) continue;
     t[0] += d.sq[i]; t[1] += d.sa[i]; t[2] += d.rq[i]; t[3] += d.ra[i];
   }
   return t;
@@ -1411,7 +1455,7 @@ function hbar(id, items, selected, onPick, extraLabel) {
   draw(id, {
     type: 'bar',
     data: { labels: items.map(x => x.label), datasets: [{ data: items.map(x => x.v), maxBarThickness: 16,
-      backgroundColor: items.map(x => (selected < 0 || x.i === selected ? t.accent : alpha(t.accent, 0.28))) }] },
+      backgroundColor: items.map(x => (matches(selected, x.i) ? t.accent : alpha(t.accent, 0.28))) }] },
     options: {
       indexAxis: 'y',
       plugins: { legend: { display: false }, tooltip: { callbacks: {
@@ -1441,7 +1485,7 @@ function renderSalesGroup() {
   // sales and returns by month, on one axis
   const has = i => A.mon[i * 4] || A.mon[i * 4 + 1] || A.mon[i * 4 + 2] || A.mon[i * 4 + 3];
   const order = D.mOrder.filter(i => mask[i] && has(i));
-  const pick = (i, strong, weak) => (state.mon < 0 || i === state.mon ? strong : weak);
+  const pick = (i, strong, weak) => (matches(state.mon, i) ? strong : weak);
   const labels = order.map(i => ymLabel(D.months[i]));
   const clickMonth = (ev, els) => { if (els.length) toggle('mon', order[els[0].index]); };
   draw('cTrend', {
@@ -1463,7 +1507,7 @@ function renderSalesGroup() {
   draw('cRate', {
     type: 'line',
     data: { labels, datasets: [{ label: 'Return rate', data: order.map(i => +pct(A.mon[i * 4 + 3], A.mon[i * 4 + 1]).toFixed(2)),
-      borderColor: t.ret, pointBackgroundColor: t.ret, pointBorderColor: t.surface, pointRadius: order.map(i => (i === state.mon ? 5 : 0)), fill: true,
+      borderColor: t.ret, pointBackgroundColor: t.ret, pointBorderColor: t.surface, pointRadius: order.map(i => (isPicked(state.mon, i) ? 5 : 0)), fill: true,
       backgroundColor: c => { const a = c.chart.chartArea; if (!a) return alpha(t.ret, 0.1); const g = c.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, alpha(t.ret, 0.22)); g.addColorStop(1, alpha(t.ret, 0)); return g; } }] },
     options: {
       interaction: { mode: 'index', intersect: false },
@@ -1612,7 +1656,7 @@ function renderYoY(A, Af) {
     const inA = fi === ia && okA[pos], inB = fi === ib && okB[pos];
     if (!inA && !inB) continue;
     let f = 0;
-    for (let k = 0; k < 5; k++) if (sel[k] >= 0 && d[DIMS[k][2]][i] !== sel[k]) f |= DIMS[k][3];
+    for (let k = 0; k < 5; k++) if (!matches(sel[k], d[DIMS[k][2]][i])) f |= DIMS[k][3];
     const v = val(i), live = d.sq[i] > 0 || d.sa[i] > 0;
     if ((f & ~16) === 0) { const px = d.r[i]; if (inA) { PS.a[px] += vS(i); PR.a[px] += vR(i); PQ.a[px] += d.sq[i]; } if (inB) { PS.b[px] += vS(i); PR.b[px] += vR(i); PQ.b[px] += d.sq[i]; } }
     if ((f & ~1) === 0) { const bx = d.b[i]; if (inA) { BS.a[bx] += vS(i); BR.a[bx] += vR(i); } if (inB) { BS.b[bx] += vS(i); BR.b[bx] += vR(i); } }
@@ -1714,7 +1758,7 @@ function renderYoY(A, Af) {
     };
     $('#bTitle').textContent = 'Brand comparison · ' + mName + (U ? ' (pieces)' : '');
     $('#cmpBrand').innerHTML = '<div class="tbl-wrap" style="max-height:none"><table class="cmpt"><thead><tr><th>Brand</th><th class="n">' + esc(C.a) + '</th><th class="n">' + esc(C.b) + '</th><th class="n">Difference</th><th class="n">Change</th><th class="n">Share in ' + esc(C.a) + '</th><th class="n">Return rate ' + esc(C.a) + '</th><th class="n">Return rate ' + esc(C.b) + '</th></tr></thead><tbody>' +
-      (rows.length ? rows.map(r => '<tr data-brand="' + r.i + '" class="main' + (state.brand === r.i ? ' sel' : '') + '" style="cursor:pointer"><td>' + esc(r.b) + '</td><td class="n">' + fU(r.x) + '</td><td class="n b">' + fU(r.y) + '</td><td class="n">' + sg(r.x - r.y) + '</td><td class="n">' + badge(r.x, r.y) + '</td><td class="n">' + (tA ? pct(r.x, tA).toFixed(1) + '%' : '–') + '</td><td class="n">' + (r.sa ? pct(r.ra, r.sa).toFixed(1) + '%' : '–') + '</td><td class="n">' + (r.sb ? pct(r.rb, r.sb).toFixed(1) + '%' : '–') + '</td></tr>').join('') : '<tr><td colspan="8">No data</td></tr>') +
+      (rows.length ? rows.map(r => '<tr data-brand="' + r.i + '" class="main' + (isPicked(state.brand, r.i) ? ' sel' : '') + '" style="cursor:pointer"><td>' + esc(r.b) + '</td><td class="n">' + fU(r.x) + '</td><td class="n b">' + fU(r.y) + '</td><td class="n">' + sg(r.x - r.y) + '</td><td class="n">' + badge(r.x, r.y) + '</td><td class="n">' + (tA ? pct(r.x, tA).toFixed(1) + '%' : '–') + '</td><td class="n">' + (r.sa ? pct(r.ra, r.sa).toFixed(1) + '%' : '–') + '</td><td class="n">' + (r.sb ? pct(r.rb, r.sb).toFixed(1) + '%' : '–') + '</td></tr>').join('') : '<tr><td colspan="8">No data</td></tr>') +
       '</tbody></table></div>';
   }
 
@@ -1734,7 +1778,7 @@ function renderYoY(A, Af) {
     };
     $('#pTitle').textContent = 'Top selling products · ' + mName + (U ? ' (pieces)' : '');
     $('#cmpProd').innerHTML = '<div class="tbl-wrap" style="max-height:560px"><table class="cmpt"><thead><tr><th class="n">#</th><th>Product</th><th>Sub-group</th><th class="n">' + esc(C.a) + '</th><th class="n">' + esc(C.b) + '</th><th class="n">Difference</th><th class="n">Change</th><th class="n">Share in ' + esc(C.a) + '</th><th class="n">Pieces sold ' + esc(C.a) + '</th><th class="n">Return rate ' + esc(C.a) + '</th><th class="n">Return rate ' + esc(C.b) + '</th></tr></thead><tbody>' +
-      (rows.length ? rows.map((r, k) => '<tr data-prod="' + r.i + '" class="main' + (state.prod === r.i ? ' sel' : '') + '" style="cursor:pointer"><td class="n">' + (all.indexOf(r) + 1) + '</td><td>' + esc(D.products[r.i]) + '</td><td>' + esc(D.subgroups[D.rSub[r.i]] || '') + '</td><td class="n">' + fU(r.x) + '</td><td class="n b">' + fU(r.y) + '</td><td class="n">' + sg(r.x - r.y) + '</td><td class="n">' + bg(r.x, r.y) + '</td><td class="n">' + (tA ? pct(r.x, tA).toFixed(1) + '%' : '–') + '</td><td class="n">' + fmtInt(r.qa) + '</td><td class="n">' + (r.sa ? pct(r.ra, r.sa).toFixed(1) + '%' : '–') + '</td><td class="n">' + (r.sb ? pct(r.rb, r.sb).toFixed(1) + '%' : '–') + '</td></tr>').join('') : '<tr><td colspan="11">No data</td></tr>') +
+      (rows.length ? rows.map((r, k) => '<tr data-prod="' + r.i + '" class="main' + (isPicked(state.prod, r.i) ? ' sel' : '') + '" style="cursor:pointer"><td class="n">' + (all.indexOf(r) + 1) + '</td><td>' + esc(D.products[r.i]) + '</td><td>' + esc(D.subgroups[D.rSub[r.i]] || '') + '</td><td class="n">' + fU(r.x) + '</td><td class="n b">' + fU(r.y) + '</td><td class="n">' + sg(r.x - r.y) + '</td><td class="n">' + bg(r.x, r.y) + '</td><td class="n">' + (tA ? pct(r.x, tA).toFixed(1) + '%' : '–') + '</td><td class="n">' + fmtInt(r.qa) + '</td><td class="n">' + (r.sa ? pct(r.ra, r.sa).toFixed(1) + '%' : '–') + '</td><td class="n">' + (r.sb ? pct(r.rb, r.sb).toFixed(1) + '%' : '–') + '</td></tr>').join('') : '<tr><td colspan="11">No data</td></tr>') +
       '</tbody></table></div>' + (all.length > rows.length ? '<div style="text-align:center;margin-top:10px"><button class="btn" type="button" data-pmore="1">Show 20 more (' + fmtInt(all.length - rows.length) + ' left)</button></div>' : '');
   }
 
@@ -1762,7 +1806,7 @@ function renderYoY(A, Af) {
     draw(id, {
       type: 'bar',
       data: { labels: shown.map(x => x.label), datasets: [{ data: shown.map(x => x.df), borderRadius: 4, borderSkipped: false,
-        backgroundColor: shown.map(x => { const c = good(x.df) ? t.good : t.bad; return cur < 0 || x.i === cur ? c : alpha(c, 0.3); }) }] },
+        backgroundColor: shown.map(x => { const c = good(x.df) ? t.good : t.bad; return matches(cur, x.i) ? c : alpha(c, 0.3); }) }] },
       options: { indexAxis: 'y',
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' Change: ' + sg(c.parsed.x), afterLabel: c => { const x = shown[c.dataIndex]; return C.a + ': ' + fU(x.a) + '\n' + C.b + ': ' + fU(x.b); } } } },
         scales: { x: { grid: { color: t.grid }, ticks: { callback: short } }, y: { grid: { display: false }, ticks: { autoSkip: false } } },
@@ -1789,7 +1833,7 @@ function renderYoY(A, Af) {
       const mi = d.m[i], k = slot.get(D.mFyI[mi]);
       if (k === undefined) continue;
       let bits = 0;
-      for (let q = 0; q < 5; q++) if (sel[q] >= 0 && d[KEY[q]][i] !== sel[q]) bits |= 1 << q;
+      for (let q = 0; q < 5; q++) if (!matches(sel[q], d[KEY[q]][i])) bits |= 1 << q;
       const vv = val(i);
       if ((bits & ~16) === 0 && (d.sq[i] > 0 || d.sa[i] > 0)) PH[d.r[i] * yi.length + k] += vv;     // history: every month of the year
       if (!comp[k] || !okM[k][D.mPos[mi]]) continue;
@@ -1831,7 +1875,7 @@ function renderYoY(A, Af) {
       const bd = (x, y) => { if (x === null || y === null || !y) return ''; const ch = (x - y) / Math.abs(y) * 100; if (!isFinite(ch)) return ''; if (Math.abs(ch) < 0.05) return '<span class="chg">0.0%</span>'; const gd = MEASURES[C.measure][1] ? ch < 0 : ch > 0; return '<span class="chg ' + (gd ? 'good' : 'bad') + '">' + (ch > 0 ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(1) + '%</span>'; };
       $('#bmTitle').textContent = 'Brand by year · ' + mName + (U ? ' (pieces)' : '');
       $('#cmpBrandM').innerHTML = '<div class="tbl-wrap" style="max-height:none"><table class="mtbl"><thead><tr><th class="first">Brand</th>' + yrs.map(f => '<th class="n">' + esc(f) + '</th>').join('') + '</tr></thead><tbody>' +
-        rows.map(r => '<tr data-brand="' + r.i + '" class="main' + (state.brand === r.i ? ' sel' : '') + '" style="cursor:pointer"><td class="first">' + esc(r.b) + '</td>' + r.v.map((x, k) => '<td class="n">' + (x === null ? '–' : fU(x)) + (k ? bd(x, r.v.slice(0, k).filter(z => z !== null).pop() ?? null) : '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+        rows.map(r => '<tr data-brand="' + r.i + '" class="main' + (isPicked(state.brand, r.i) ? ' sel' : '') + '" style="cursor:pointer"><td class="first">' + esc(r.b) + '</td>' + r.v.map((x, k) => '<td class="n">' + (x === null ? '–' : fU(x)) + (k ? bd(x, r.v.slice(0, k).filter(z => z !== null).pop() ?? null) : '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
     }
     {
       const ny = yi.length, lastK = ny - 1;
@@ -1842,7 +1886,7 @@ function renderYoY(A, Af) {
       const bd = (x, y) => { if (x === null || y === null || !y) return ''; const ch = (x - y) / Math.abs(y) * 100; if (!isFinite(ch)) return ''; if (Math.abs(ch) < 0.05) return '<span class="chg">0.0%</span>'; const gd = MEASURES[C.measure][1] ? ch < 0 : ch > 0; return '<span class="chg ' + (gd ? 'good' : 'bad') + '">' + (ch > 0 ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(1) + '%</span>'; };
       $('#pmTitle').textContent = 'Top selling products by year · ' + mName + (U ? ' (pieces)' : '');
       $('#cmpProdM').innerHTML = '<div class="tbl-wrap" style="max-height:560px"><table class="mtbl"><thead><tr><th class="n">#</th><th class="first">Product</th>' + yrs.map(f => '<th class="n">' + esc(f) + '</th>').join('') + '</tr></thead><tbody>' +
-        rows.map(r => '<tr data-prod="' + r.i + '" class="main' + (state.prod === r.i ? ' sel' : '') + '" style="cursor:pointer"><td class="n">' + (all.indexOf(r) + 1) + '</td><td class="first">' + esc(D.products[r.i]) + '</td>' + r.v.map((x, k) => '<td class="n">' + (x === null ? '–' : fU(x)) + (k ? bd(x, r.v.slice(0, k).filter(z => z !== null).pop() ?? null) : '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
+        rows.map(r => '<tr data-prod="' + r.i + '" class="main' + (isPicked(state.prod, r.i) ? ' sel' : '') + '" style="cursor:pointer"><td class="n">' + (all.indexOf(r) + 1) + '</td><td class="first">' + esc(D.products[r.i]) + '</td>' + r.v.map((x, k) => '<td class="n">' + (x === null ? '–' : fU(x)) + (k ? bd(x, r.v.slice(0, k).filter(z => z !== null).pop() ?? null) : '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
         (all.length > rows.length ? '<div style="text-align:center;margin-top:10px"><button class="btn" type="button" data-pmore="1">Show 20 more (' + fmtInt(all.length - rows.length) + ' left)</button></div>' : '');
     }
     {
@@ -1865,7 +1909,7 @@ function renderYoY(A, Af) {
       $('#hiTitle').textContent = 'Product history · ' + mName + (U ? ' (pieces)' : '');
       $('#cmpHist').innerHTML = '<div class="chips" style="margin-bottom:10px" role="group" aria-label="Product group">' + Object.keys(LBL).map(k => '<button type="button" class="chip" data-hs="' + k + '" aria-pressed="' + (C.hist === k) + '">' + LBL[k] + ' (' + fmtInt(cnt(k)) + ')</button>').join('') + '</div>' +
         '<div class="tbl-wrap" style="max-height:560px"><table class="mtbl"><thead><tr><th class="n">#</th><th class="first">Product</th><th>Sub-group</th><th>Status</th><th class="n">Years sold</th><th>First year</th><th>Last year</th>' + yrs.map(f => '<th class="n">' + esc(f) + '</th>').join('') + '<th class="n">Total</th></tr></thead><tbody>' +
-        (rows.length ? rows.map(r => '<tr data-prod="' + r.i + '" class="main' + (state.prod === r.i ? ' sel' : '') + '" style="cursor:pointer"><td class="n">' + (H.indexOf(r) + 1) + '</td><td class="first">' + esc(D.products[r.i]) + '</td><td>' + esc(D.subgroups[D.rSub[r.i]] || '') + '</td><td><span class="chg ' + tag[r.st][1] + '">' + tag[r.st][0] + '</span></td><td class="n">' + r.n + ' of ' + ny + '</td><td>' + esc(yrs[r.first]) + '</td><td>' + esc(yrs[r.last]) + '</td>' +
+        (rows.length ? rows.map(r => '<tr data-prod="' + r.i + '" class="main' + (isPicked(state.prod, r.i) ? ' sel' : '') + '" style="cursor:pointer"><td class="n">' + (H.indexOf(r) + 1) + '</td><td class="first">' + esc(D.products[r.i]) + '</td><td>' + esc(D.subgroups[D.rSub[r.i]] || '') + '</td><td><span class="chg ' + tag[r.st][1] + '">' + tag[r.st][0] + '</span></td><td class="n">' + r.n + ' of ' + ny + '</td><td>' + esc(yrs[r.first]) + '</td><td>' + esc(yrs[r.last]) + '</td>' +
           r.v.map((x, k) => '<td class="n" style="' + (x !== 0 ? 'background:' + alpha(t.accent, 0.08 + 0.45 * (mx ? Math.max(x, 0) / mx : 0)) : 'color:var(--muted)') + '">' + (x !== 0 ? short(x) : '–') + '</td>').join('') + '<td class="n"><b>' + fU(r.tot) + '</b></td></tr>').join('') : '<tr><td colspan="' + (8 + ny) + '">No product in this group</td></tr>') +
         '</tbody></table></div>' + (list.length > rows.length ? '<div style="text-align:center;margin-top:10px"><button class="btn" type="button" data-hmore="1">Show 20 more (' + fmtInt(list.length - rows.length) + ' left)</button></div>' : '');
     }
@@ -1945,6 +1989,7 @@ function renderKpis(A) {
   let cmp = null, label = '', note = '';
   const nM = D.months.length;
   if (state.view === 'main' && state.day) { const r = dayCompare(); cmp = r.cmp; label = r.label; note = r.note; }
+  else if (state.mon instanceof Set) { note = 'Showing totals for the selected months.'; }
   else if (state.mon >= 0) {
     const ym = D.months[state.mon];
     if (ym === d.partialYm) note = 'This month is not complete. No comparison is shown.';
@@ -2044,9 +2089,9 @@ function otherCounts(kind) {
   const nOth = (isP ? d.dims.products : d.dims.parties).length, seen = new Set(), out = new Map();
   for (let i = 0; i < d.n; i++) {
     if (!mask[d.m[i]] || !(d.sq[i] > 0)) continue;
-    if ((state.brand >= 0 && d.b[i] !== state.brand) || (state.sub >= 0 && d.g[i] !== state.sub) || (state.st >= 0 && d.s[i] !== state.st) ||
-      (isP && state.prod >= 0 && d.r[i] !== state.prod) || (!isP && state.party >= 0 && d.p[i] !== state.party) ||
-      (state.mon >= 0 && d.m[i] !== state.mon)) continue;
+    if ((!matches(state.brand, d.b[i])) || (!matches(state.sub, d.g[i])) || (!matches(state.st, d.s[i])) ||
+      (isP && !matches(state.prod, d.r[i])) || (!isP && !matches(state.party, d.p[i])) ||
+      (!matches(state.mon, d.m[i]))) continue;
     const key = own[i] * nOth + oth[i];
     if (!seen.has(key)) { seen.add(key); out.set(own[i], (out.get(own[i]) || 0) + 1); }
   }
@@ -2104,7 +2149,7 @@ function table(key, host, cols, rows, withTotal, opt) {
   const maxNet = Math.max.apply(null, list.map(r => r.nA || 0).concat([1]));
   const head = cols.map(c => c.rank ? '<th class="rank">' + c.l + '</th>' : '<th class="' + (c.n ? 'n' : '') + '"><button type="button" data-sort="' + c.k + '" data-t="' + key + '"' + (c.text ? ' data-text="1"' : '') + '>' + esc(c.l) + (s.k === c.k ? (s.d > 0 ? ' ▲' : ' ▼') : '') + '</button></th>').join('');
   const body = list.slice(0, s.n).map(r => {
-    const id = opt.idOf(r), sel = opt.sel !== -1 && opt.sel !== '' && String(id) === String(opt.sel);
+    const id = opt.idOf(r), sel = opt.sel !== -1 && opt.sel !== '' && (opt.sel instanceof Set ? opt.sel.has(id) : String(id) === String(opt.sel));
     return '<tr data-pick="' + opt.pick + '" data-id="' + esc(id) + '"' + (sel ? ' class="sel"' : '') + '>' + cols.map(c => {
       const v = r[c.k]; let cell;
       if (c.html) cell = c.html(r);
@@ -2338,6 +2383,7 @@ function renderBrief(A) {
   const fyl = D.fyList, last = fyl[fyl.length - 1], sel = fyl.filter(f => state.fys.has(f));
   let when, period;
   if (state.view === 'main' && state.day) { when = periodWhen(state.day); period = periodChip(state.day); }
+  else if (state.mon instanceof Set) { period = state.mon.size + ' selected months'; when = 'across ' + period; }
   else if (state.mon >= 0) {
     const ym = D.months[state.mon];
     when = 'in ' + MLONG[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) + (ym === d.partialYm ? ' so far' : '');
@@ -2345,13 +2391,12 @@ function renderBrief(A) {
   } else if (sel.length === 1) { when = 'in ' + sel[0] + (sel[0] === last ? ' so far' : ''); period = 'FY ' + sel[0]; }
   else if (sel.length === 2) { when = 'in ' + sel[0] + ' and ' + sel[1]; period = sel[0] + ' and ' + sel[1]; }
   else { when = 'in ' + sel.length + ' years, ' + sel[0] + ' to ' + sel[sel.length - 1]; period = sel.length + ' years'; }
-  const filt = [state.brand >= 0 && D.brands[state.brand], state.sub >= 0 && D.subgroups[state.sub], state.st >= 0 && title(D.states[state.st]),
-    state.party >= 0 && D.parties[state.party], state.prod >= 0 && D.products[state.prod]].filter(Boolean);
+  const filt = Object.keys(filterDims).filter(k => k !== 'mon').flatMap(k => selectedIds(state[k]).map(i => optionName(k,i)));
   $('#briefK').textContent = ['Sales brief', period].concat(filt).join(' · ');
   const whenH = esc(when).replace(/(\d{4}-\d{2})/g, '<span class="nw">$1</span>');
   let H, Dk = '';
   if (!(sQ || sA)) {
-    const filtered = state.brand >= 0 || state.sub >= 0 || state.st >= 0 || state.party >= 0 || state.prod >= 0 || state.mon >= 0;
+    const filtered = Object.keys(filterDims).some(k => state[k] !== -1);
     if (state.view === 'main' && state.day && !filtered) {
       const last = latestSaleIso();
       H = 'No sales ' + esc(periodWhen(state.day)) + '.';
@@ -2385,19 +2430,19 @@ function renderInsights(A, si) {
   const D = state.sales.dims, R = state.rows, mk = si ? 'sA' : 'sQ', tiles = [];
   const best = (list, k) => list.reduce((m, x) => (x[k] > (m ? m[k] : 0) ? x : m), null);
   const p = best(R.parties, mk);
-  if (p) tiles.push({ k: 'Top party', t: p.name, v: '<b>' + fmtMetric(p[mk]) + '</b> · ' + p.share.toFixed(1) + '% of sales', qf: 'party:' + p.id, on: state.party === p.id });
+  if (p) tiles.push({ k: 'Top party', t: p.name, v: '<b>' + fmtMetric(p[mk]) + '</b> · ' + p.share.toFixed(1) + '% of sales', qf: 'party:' + p.id, on: isPicked(state.party, p.id) });
   const r = best(R.products, mk);
-  if (r) tiles.push({ k: 'Top product', t: r.name + (r.extra ? ' · ' + title(r.extra) : ''), v: '<b>' + fmtMetric(r[mk]) + '</b> · ' + r.share.toFixed(1) + '% of sales', qf: 'prod:' + r.id, on: state.prod === r.id });
+  if (r) tiles.push({ k: 'Top product', t: r.name + (r.extra ? ' · ' + title(r.extra) : ''), v: '<b>' + fmtMetric(r[mk]) + '</b> · ' + r.share.toFixed(1) + '% of sales', qf: 'prod:' + r.id, on: isPicked(state.prod, r.id) });
   const mask = pageMask();
   const ms = D.mOrder.filter(i => mask[i] && A.mon[i * 4 + si] > 0);
   if (ms.length > 1) {
     const m = ms.reduce((a, i) => (A.mon[i * 4 + si] > A.mon[a * 4 + si] ? i : a), ms[0]), ym = D.months[m];
-    tiles.push({ k: 'Best month', t: MLONG[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4), v: '<b>' + fmtMetric(A.mon[m * 4 + si]) + '</b> of sales', qf: 'mon:' + m, on: state.mon === m });
+    tiles.push({ k: 'Best month', t: MLONG[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4), v: '<b>' + fmtMetric(A.mon[m * 4 + si]) + '</b> of sales', qf: 'mon:' + m, on: isPicked(state.mon, m) });
   }
   const total = D.subgroups.reduce((s, _, i) => s + A.sg[i * 4 + 1], 0);
   let hi = -1, hr = 0;
   D.subgroups.forEach((_, i) => { const s = A.sg[i * 4 + 1], rt = pct(A.sg[i * 4 + 3], s); if (s >= total * 0.03 && rt > hr) { hr = rt; hi = i; } });
-  if (hi >= 0) tiles.push({ k: 'Highest return rate', alert: 1, t: title(D.subgroups[hi]), v: '<b>' + hr.toFixed(1) + '%</b> of sales came back', qf: 'sub:' + hi, on: state.sub === hi });
+  if (hi >= 0) tiles.push({ k: 'Highest return rate', alert: 1, t: title(D.subgroups[hi]), v: '<b>' + hr.toFixed(1) + '%</b> of sales came back', qf: 'sub:' + hi, on: isPicked(state.sub, hi) });
   $('#insights').innerHTML = tiles.map(x =>
     '<button type="button" class="ins' + (x.alert ? ' alert' : '') + '" data-qf="' + x.qf + '" aria-pressed="' + !!x.on + '">' +
     '<span class="k">' + x.k + '</span><span class="t" title="' + esc(x.t) + '">' + esc(x.t) + '</span><span class="v">' + x.v + '</span>' +
@@ -2416,12 +2461,12 @@ function renderBrandMix(A, si) {
   }
   const items = D.brands.map((b, i) => ({ i, b, v: A.br[i * 4 + si], rr: pct(A.br[i * 4 + 3], A.br[i * 4 + 1]), col: state.brandRank[i] < pal.length ? pal[state.brandRank[i]] : t.faint }))
     .filter(x => x.v > 0).sort((a, b) => b.v - a.v);
-  const tot = items.reduce((s, x) => s + x.v, 0), picked = state.brand >= 0;
+  const tot = items.reduce((s, x) => s + x.v, 0), picked = state.brand !== -1;
   host.classList.toggle('picked', picked);
   if (!items.length) { host.innerHTML = '<p class="note">No sales match these filters.</p>'; return; }
   host.innerHTML =
-    '<div class="mixbar" aria-hidden="true">' + items.map(x => '<i style="width:' + pct(x.v, tot).toFixed(2) + '%;background:' + x.col + (picked && x.i !== state.brand ? ';opacity:.28' : '') + '"></i>').join('') + '</div>' +
-    '<ul class="mixlist">' + items.map(x => '<li><button type="button" class="mixrow" data-qf="brand:' + x.i + '" aria-pressed="' + (x.i === state.brand) + '">' +
+    '<div class="mixbar" aria-hidden="true">' + items.map(x => '<i style="width:' + pct(x.v, tot).toFixed(2) + '%;background:' + x.col + (picked && !matches(state.brand,x.i) ? ';opacity:.28' : '') + '"></i>').join('') + '</div>' +
+    '<ul class="mixlist">' + items.map(x => '<li><button type="button" class="mixrow" data-qf="brand:' + x.i + '" aria-pressed="' + (isPicked(state.brand, x.i)) + '">' +
       '<span class="dot" style="background:' + x.col + '" aria-hidden="true"></span><span class="nm">' + esc(x.b) + '<small>Return rate ' + x.rr.toFixed(1) + '%</small></span><span class="vl">' + fmtMetric(x.v) + '</span><span class="sh">' + pct(x.v, tot).toFixed(1) + '%</span></button></li>').join('') + '</ul>' +
     '<div class="mixtotal"><span>' + items.length + (items.length === 1 ? ' brand' : ' brands') + '</span><b>' + fmtMetric(tot) + '</b></div>';
 }
@@ -3226,37 +3271,6 @@ function periodBusy(key, on) {
 }
 
 /* ---------- controls ---------- */
-/** A type-to-search box (input + list) for long lists of names. */
-function fillList(inp, dl, names, id) {
-  const list = $(dl), sig = names.length + '|' + names[0] + '|' + names[names.length - 1];
-  if (list.dataset.sig !== sig) {
-    const order = names.map((x, i) => i).sort((a, b) => String(names[a]).localeCompare(String(names[b])));
-    list.innerHTML = order.map(i => '<option value="' + esc(names[i]) + '"></option>').join('');
-    list.dataset.sig = sig;
-  }
-  const el = $(inp);
-  if (document.activeElement !== el) el.value = id >= 0 ? names[id] : '';
-  el.title = id >= 0 ? names[id] : '';                              // a long name does not fit in the side panel
-  el.closest('.field').classList.toggle('on', id >= 0);
-}
-/** The text in the box -> a filter. Exact name first, then the only name that holds the text. */
-function pickFromList(key, el, names) {
-  const v = el.value.trim();
-  if (!v) { if (state[key] >= 0) { state[key] = -1; salesChanged(); } return; }
-  const low = v.toLowerCase();
-  let i = names.findIndex(x => String(x).toLowerCase() === low);
-  if (i < 0) { const hits = []; names.forEach((x, k) => { if (String(x).toLowerCase().includes(low)) hits.push(k); }); if (hits.length === 1) i = hits[0]; }
-  if (i < 0) {
-    el.value = state[key] >= 0 ? names[state[key]] : '';
-    toast('No single ' + (key === 'party' ? 'party' : 'product') + ' matches “' + v + '”. Choose a name from the list.');
-    return;
-  }
-  el.value = names[i];
-  showStart(el);
-  if (state[key] !== i) { state[key] = i; salesChanged(); }
-}
-/** Show the start of a long name in a narrow box (the browser shows its end after a choice). */
-function showStart(el) { try { el.setSelectionRange(0, 0); el.scrollLeft = 0; } catch (e) { /* not a text box */ } }
 function syncAddOnControls() {
   const yoy = state.view === 'yoy', p = yoy ? null : state.day;
   $('#periodField').hidden = $('#monthField').hidden = yoy;
@@ -3270,26 +3284,18 @@ function syncAddOnControls() {
   const minIso = D.months.length ? D.months[D.mOrder[0]] + '-01' : '';
   ['#fFrom', '#fTo'].forEach(s => { $(s).min = minIso; $(s).max = istToday(); });
   if (dates) { if (document.activeElement !== $('#fFrom')) $('#fFrom').value = p.from; if (document.activeElement !== $('#fTo')) $('#fTo').value = p.to; }
-  const ms = D.mOrder.filter(i => state.fys.has(D.mFy[i])).reverse(), sel = $('#fMonth'), sig = ms.join(',');
-  if (sel.dataset.sig !== sig) {
-    sel.innerHTML = '<option value="-1">All months</option>' + ms.map(i => '<option value="' + i + '">' + MLONG[+D.months[i].slice(5, 7) - 1] + ' ' + D.months[i].slice(0, 4) + '</option>').join('');
-    sel.dataset.sig = sig;
-  }
-  sel.value = String(!p && state.mon >= 0 && ms.includes(state.mon) ? state.mon : -1);
-  sel.closest('.field').classList.toggle('on', +sel.value >= 0);
-  fillList('#fParty', '#dlParty', D.parties, state.party);
-  fillList('#fProd', '#dlProd', D.products, state.prod);
+  $$('.multi').forEach(syncPicker);
 }
 
 /* ---------- scan of the detail lines ---------- */
 /** Does line i pass the page filters? skip names one filter to leave out (for the chart of that filter). */
 function passes(o, i, skip) {
-  return !((state.brand >= 0 && skip !== 'brand' && o.b[i] !== state.brand) ||
-    (state.sub >= 0 && skip !== 'sub' && o.g[i] !== state.sub) ||
-    (state.st >= 0 && skip !== 'st' && o.s[i] !== state.st) ||
-    (state.party >= 0 && skip !== 'party' && o.p[i] !== state.party) ||
-    (state.prod >= 0 && skip !== 'prod' && o.r[i] !== state.prod) ||
-    (state.mon >= 0 && skip !== 'mon' && o.m[i] !== state.mon));
+  return !((skip !== 'brand' && !matches(state.brand, o.b[i])) ||
+    (skip !== 'sub' && !matches(state.sub, o.g[i])) ||
+    (skip !== 'st' && !matches(state.st, o.s[i])) ||
+    (skip !== 'party' && !matches(state.party, o.p[i])) ||
+    (skip !== 'prod' && !matches(state.prod, o.r[i])) ||
+    (skip !== 'mon' && !matches(state.mon, o.m[i])));
 }
 /** The days and years on screen. */
 function detailScope() {
@@ -3534,11 +3540,11 @@ function renderStateHeat(sc) {
     const mIdx = one ? FYM.map((_, p) => D.months.findIndex((ym, i) => D.mFy[i] === one && D.mPos[i] === p)) : [];
     head = byFy ? fys.map(f => '<th scope="col">' + esc(f) + '</th>')
       : state.day ? mList.map(i => '<th scope="col">' + esc(ymLabel(D.months[i])) + '</th>')
-        : FYM.map((m, p) => '<th scope="col">' + (mIdx[p] >= 0 ? '<button type="button" data-heat-mon="' + mIdx[p] + '" aria-pressed="' + (state.mon === mIdx[p]) + '" title="Show only ' + esc(ymLabel(D.months[mIdx[p]])) + '">' + m + '</button>' : m) + '</th>');
+        : FYM.map((m, p) => '<th scope="col">' + (mIdx[p] >= 0 ? '<button type="button" data-heat-mon="' + mIdx[p] + '" aria-pressed="' + (isPicked(state.mon, mIdx[p])) + '" title="Show only ' + esc(ymLabel(D.months[mIdx[p]])) + '">' + m + '</button>' : m) + '</th>');
     const fb = state.brand, fg = state.sub, fp = state.party, fr = state.prod, key = si ? 'sa' : 'sq';
     for (let i = 0; i < d.n; i++) {
       const mi = d.m[i];
-      if (!mask[mi] || (fb >= 0 && d.b[i] !== fb) || (fg >= 0 && d.g[i] !== fg) || (fp >= 0 && d.p[i] !== fp) || (fr >= 0 && d.r[i] !== fr)) continue;
+      if (!mask[mi] || (!matches(fb, d.b[i])) || (!matches(fg, d.g[i])) || (!matches(fp, d.p[i])) || (!matches(fr, d.r[i]))) continue;
       const c = byFy ? fys.indexOf(D.mFy[mi]) : state.day ? mList.indexOf(mi) : D.mPos[mi];
       if (c >= 0) add(d.s[i], c, d[key][i]);
     }
@@ -3548,13 +3554,13 @@ function renderStateHeat(sc) {
   const tot = r => r.reduce((s, x) => s + x, 0);
   let rows = Array.from(val.entries()).map(([s, r]) => ({ s, r, t: tot(r) })).filter(x => x.t > 0).sort((a, b) => b.t - a.t);
   const top = rows.slice(0, 10);
-  if (state.st >= 0 && !top.some(x => x.s === state.st)) { const x = rows.find(y => y.s === state.st); if (x) top.push(x); }
+  if (state.st >= 0 && !top.some(x => isPicked(state.st, x.s))) { const x = rows.find(y => y.s === state.st); if (x) top.push(x); }
   rows = top;
   if (!rows.length) { host.innerHTML = '<p class="note">No sales match these filters.</p>'; return; }
   let mx = 0; rows.forEach(x => x.r.forEach(v => { if (v > mx) mx = v; }));
   const cell = v => (v > 0 ? '<td style="background:' + alpha(t.accent, 0.1 + 0.6 * v / mx) + '" title="' + esc(fmtMetric(v)) + '">' + (si ? short(v) : fmtInt(v)) + '</td>' : '<td class="e">–</td>');
   host.innerHTML = '<div class="heatwrap"><table class="mheat sheat"><thead><tr><th class="y" scope="col">State</th>' + head.join('') + '<th class="tot" scope="col">Total</th></tr></thead><tbody>' +
-    rows.map(x => '<tr' + (x.s === state.st ? ' class="on"' : '') + '><th class="y" scope="row"><button type="button" data-heat-st="' + x.s + '" aria-pressed="' + (x.s === state.st) + '" title="' + esc(title(D.states[x.s])) + '">' + esc(title(D.states[x.s])) + '</button></th>' +
+    rows.map(x => '<tr' + (isPicked(state.st, x.s) ? ' class="on"' : '') + '><th class="y" scope="row"><button type="button" data-heat-st="' + x.s + '" aria-pressed="' + (isPicked(state.st, x.s)) + '" title="' + esc(title(D.states[x.s])) + '">' + esc(title(D.states[x.s])) + '</button></th>' +
       Array.from(x.r, cell).join('') + '<td class="tot">' + esc(si ? inr(x.t) : fmtInt(x.t)) + '</td></tr>').join('') + '</tbody></table></div>';
 }
 
@@ -3590,23 +3596,7 @@ function bindAddOns() {
   };
   $('#fFrom').addEventListener('change', onDates);
   $('#fTo').addEventListener('change', onDates);
-  $('#fMonth').addEventListener('change', e => {
-    const v = +e.target.value;
-    DET.pending = null; state.day = null;
-    if (v >= 0) state.fys.add(state.sales.dims.mFy[v]);
-    state.mon = v;
-    salesChanged();
-  });
-  [['#fParty', 'party', 'parties'], ['#fProd', 'prod', 'products']].forEach(([sel, key, list]) => {
-    const el = $(sel), names = () => state.sales.dims[list];
-    el.addEventListener('change', () => { if (state.sales) pickFromList(key, el, names()); });
-    el.addEventListener('input', e => {                              // a name picked from the list applies at once
-      if (!state.sales || !el.value || (e.inputType && e.inputType !== 'insertReplacementText')) return;
-      const i = names().indexOf(el.value);
-      if (i >= 0 && state[key] !== i) { state[key] = i; showStart(el); salesChanged(); }
-    });
-    el.addEventListener('search', () => { if (state.sales && !el.value) pickFromList(key, el, names()); });   // the clear button of the box
-  });
+  bindPickers();
   $('#sideDone').addEventListener('click', () => { openNav(false); $('#btnMenu').focus(); });   // the drawer on a small screen
   document.addEventListener('click', e => {
     const r = e.target.closest('[data-det-retry]');
@@ -3625,6 +3615,7 @@ function bindAddOns() {
 function scopeLabel() {
   const D = state.sales.dims, sel = D.fyList.filter(f => state.fys.has(f));
   if (state.view === 'main' && state.day) return periodChip(state.day);
+  if (state.mon instanceof Set) return state.mon.size + ' selected months';
   if (state.mon >= 0) { const ym = D.months[state.mon]; return MLONG[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4); }
   return sel.length === 1 ? 'FY ' + sel[0] : sel.length + ' years, ' + sel[0] + ' to ' + sel[sel.length - 1];
 }
