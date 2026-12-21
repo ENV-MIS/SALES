@@ -828,7 +828,7 @@ body.locked > :not(#signin){display:none!important}
     <header class="pagehead">
       <p class="kicker">Compare</p>
       <h1>Year comparison</h1>
-      <p>Put one financial year next to another. Use the same months in both years for a fair result.</p>
+      <p>Put one financial year next to another. Use the same period (the same dates) in both years for a fair result.</p>
     </header>
     <div id="yoyBody">
     <section id="sec-yoy">
@@ -874,7 +874,7 @@ body.locked > :not(#signin){display:none!important}
         <div class="card s12" id="yoyCard"><h3>All years side by side</h3>
           <div class="sub">Click a row to compare that year with the year before it.</div>
           <div id="yoyTable"></div>
-          <div class="note">Change compares only the months that have data in both years. If the latest month is not complete, every year is cut at the same day.</div></div>
+          <div class="note">Change compares only the months that have data in both years. If the latest month is not complete, every year is cut at the same date.</div></div>
       </div>
     </section>
     </div>
@@ -1687,7 +1687,7 @@ function renderYoY(A, Af) {
         '<span class="chips yrs" role="group" aria-label="Years to compare"><button class="chip" type="button" data-yr="__all" aria-pressed="' + (C.years.size === fys.length) + '">All years</button>' +
         fys.map(f => '<button class="chip" type="button" title="Click to add this year. Click again or double-click to take it out." data-yr="' + esc(f) + '" aria-pressed="' + C.years.has(f) + '">' + esc(f) + '</button>').join('') + '</span>'
       : '<span class="w">Compare</span><select id="cmpA" aria-label="First year">' + opts(C.a) + '</select><span class="w">with</span><select id="cmpB" aria-label="Second year">' + opts(C.b) + '</select>') +
-    '<span class="seg" role="group" aria-label="Period"><button type="button" data-mode="same" aria-pressed="' + (C.mode === 'same') + '">Same months</button><button type="button" data-mode="full" aria-pressed="' + (C.mode === 'full') + '">Full year</button></span>' +
+    '<span class="seg" role="group" aria-label="Period"><button type="button" data-mode="same" title="Same dates in every year. A month that is not finished is cut at the same day in every year." aria-pressed="' + (C.mode === 'same') + '">Same period</button><button type="button" data-mode="full" aria-pressed="' + (C.mode === 'full') + '">Full year</button></span>' +
     '<span class="seg" role="group" aria-label="Unit" style="margin-left:0"><button type="button" data-u="amt" aria-pressed="' + (C.unit === 'amt') + '">Amount</button><button type="button" data-u="pcs" aria-pressed="' + (C.unit === 'pcs') + '">Pieces</button></span>' +
     '<span class="seg" role="group" aria-label="Measure" style="margin-left:0">' + Object.keys(MEASURES).map(k => '<button type="button" data-m="' + k + '" aria-pressed="' + (C.measure === k) + '">' + MEASURES[k][0] + '</button>').join('') + '</span>';
 
@@ -1753,7 +1753,7 @@ function renderYoY(A, Af) {
   const rr = pct(ua[3], ua[1]) - pct(ub[3], ub[1]);
   bullets.push(['Return rate is ' + pct(ua[3], ua[1]).toFixed(1) + '%. It was ' + pct(ub[3], ub[1]).toFixed(1) + '%. ' + (Math.abs(rr) < 0.05 ? 'No change.' : (rr < 0 ? 'It is lower by ' : 'It is higher by ') + Math.abs(rr).toFixed(1) + ' points.'), Math.abs(rr) < 0.05 ? '' : (rr < 0 ? 'g' : 'r')]);
   const when = state.pos >= 0 ? FYM[state.pos] : (pa.length ? range(pa) + cutTxt : 'the months chosen');
-  $('#cmpVerdict').innerHTML = '<div><div class="small">' + esc(mName) + ' · ' + esc(when) + (C.mode === 'same' && state.pos < 0 ? (cutTxt ? ' · same days in both years' : ' · same months in both years') : '') + '</div>' +
+  $('#cmpVerdict').innerHTML = '<div><div class="small">' + esc(mName) + ' · ' + esc(when) + (C.mode === 'same' && state.pos < 0 ? (cutTxt ? ' · same dates in both years' : ' · same period in both years') : '') + '</div>' +
     '<div class="big">' + esc(C.a) + ' is <b class="' + (Math.abs(dM) < 0.5 ? '' : goodDir(dM) ? 'good' : 'bad') + '">' + (dM >= 0 ? fU(dM) + ' higher' : fU(-dM) + ' lower') + (cM !== null && isFinite(cM) ? ' (' + (cM >= 0 ? '+' : '−') + Math.abs(cM).toFixed(1) + '%)' : '') + '</b> than ' + esc(C.b) + '.</div>' +
     '<div class="small">' + esc(C.a) + ': ' + fU(mA) + ' · ' + esc(C.b) + ': ' + fU(mB) + (C.mode === 'full' ? ' · A year that is not finished has fewer months.' : (d.isTD ? ' · The latest month is cut at day ' + d0.cut.day + ' in every year.' : ' · An incomplete month is not used.')) + '</div></div>' +
     '<ul>' + bullets.map(b => '<li><i class="' + b[1] + '"></i><span>' + b[0] + '</span></li>').join('') + '</ul>';
@@ -1923,7 +1923,7 @@ function renderYoY(A, Af) {
       return '<span class="chg ' + (gd ? 'good' : 'bad') + '">' + (up ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(1) + (pts ? ' pt' : '%') + '</span>';
     };
     const monthsTxt = state.pos >= 0 ? FYM[state.pos] + ' only' : (C.mode === 'same' ? (Psame.length ? range(Psame) + (d.isTD && Psame.includes(cutPos) ? ' (' + FYM[cutPos] + ' up to day ' + d0.cut.day + ' in every year)' : '') : 'no complete month') : 'full year of each');
-    $('#manyLead').textContent = yrs.length + ' years. Months used: ' + monthsTxt + '. ' + (C.mode === 'same' ? 'Every year uses the same months. A year that has no data for all of them shows a dash.' : 'A year that is not finished has fewer months.');
+    $('#manyLead').textContent = yrs.length + ' years. Months used: ' + monthsTxt + '. ' + (C.mode === 'same' ? 'Every year uses the same period (the same dates). A year that has no data for all of them shows a dash.' : 'A year that is not finished has fewer months.');
     $('#manyTable').innerHTML = '<div class="tbl-wrap" style="max-height:none"><table class="mtbl"><thead><tr><th class="first">Measure</th>' + yrs.map((f, k) => '<th class="n">' + esc(f) + (comp[k] ? '' : '<small style="display:block;font-weight:400;text-transform:none;letter-spacing:0">part year</small>') + '</th>').join('') + (yrs.length > 1 ? '<th class="n">First to last</th>' : '') + '</tr></thead><tbody>' +
       R.map(([name, fn, fmt, low, pts]) => {
         const v = yrs.map((_, k) => (comp[k] ? fn(k) : null));
