@@ -652,6 +652,9 @@ body.locked > :not(#signin){display:none!important}
 .side .field .multi-options input[type=checkbox] {width:1rem;height:1rem;min-width:0;padding:0;flex:none;cursor:pointer}
 .side .field:has(.multi) > span {padding:0 10px;font-weight:800;color:var(--head)}
 .side .field .multi-options label {padding:.4rem;font-weight:500}
+.cn-scroll{max-height:calc(2.6rem + 10 * 2.9rem);overflow-y:auto;overscroll-behavior:contain}
+.cn-scroll thead th{position:sticky;top:0;z-index:1;background:var(--surface)}
+.cn-scroll tbody td{height:2.9rem;box-sizing:border-box}
 </style>
 <title>Sales Studio</title>
 </head>
@@ -1599,10 +1602,10 @@ function renderCn(A, order, labels, mask) {
   hbar('cCnState', list(A.st, D.states.map(title), 8).map(x => ({ ...x, r: x.v })), state.st, i => toggle('st', i), extra);
   hbar('cCnSub', list(A.sg, D.subgroups, 8).map(x => ({ ...x, r: x.v })), state.sub, i => toggle('sub', i), extra);
   // table of parties
-  const rows = parties.slice(0, 50);
-  $('#tblCn').innerHTML = rows.length ? '<div class="tablewrap"><table><thead><tr><th>Party</th><th class="n">Credit notes</th><th class="n">Pieces</th><th class="n">Gross sales</th><th class="n">Share of sales</th></tr></thead><tbody>' +
+  const rows = parties;
+  $('#tblCn').innerHTML = rows.length ? '<div class="tablewrap cn-scroll" tabindex="0" role="region" aria-label="Parties with credit notes. Scroll to see more."><table><thead><tr><th>Party</th><th class="n">Credit notes</th><th class="n">Pieces</th><th class="n">Gross sales</th><th class="n">Share of sales</th></tr></thead><tbody>' +
     rows.map(x => '<tr><td><button type="button" class="who who-btn" data-party="' + x.i + '" aria-haspopup="dialog" title="Open all details of this party"><span>' + esc(x.label) + '</span></button></td><td class="n">' + inr(A.pa[x.i * 4 + 3]) + '</td><td class="n">' + fmtInt(A.pa[x.i * 4 + 2]) + '</td><td class="n">' + inr(A.pa[x.i * 4 + 1]) + '</td><td class="n">' + pct(A.pa[x.i * 4 + 3], A.pa[x.i * 4 + 1]).toFixed(1) + '%</td></tr>').join('') +
-    '</tbody></table></div>' + (parties.length > 50 ? '<p class="fnote">Showing the 50 parties with the most credit notes, out of ' + fmtInt(parties.length) + '.</p>' : '') : '<p class="fnote">No credit notes for these filters.</p>';
+    '</tbody></table></div>' + (parties.length > 10 ? '<p class="fnote">Top 10 parties are shown first. Scroll the list to see all ' + fmtInt(parties.length) + ' parties.</p>' : '') : '<p class="fnote">No credit notes for these filters.</p>';
 }
 
 /* ---------- YEAR COMPARISON ---------- */
